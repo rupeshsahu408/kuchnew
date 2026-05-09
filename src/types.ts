@@ -26,7 +26,17 @@ export interface ThinkingSession {
   title: string
   frameworkId: FrameworkId
   responses: Record<string, string>
+  synthesis: string
   currentStep: number
   createdAt: string
   completedAt?: string
+}
+
+export interface SessionStats {
+  total: number
+  completed: number
+  inProgress: number
+  frameworkCounts: Record<string, number>
+  favoriteFramework: string | null
+  streak: number
 }
