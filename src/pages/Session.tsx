@@ -1,17 +1,83 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
 import { getSession, saveSession } from '../storage'
-import { getFramework } from '../frameworks'
+import { useLocalizedFramework } from '../hooks/useLocalizedFrameworks'
 import type { ThinkingSession } from '../types'
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronLeft } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronLeft, FileDown } from 'lucide-react'
+
+function CompletionView({ session, framework }: { session: ThinkingSession; framework: ReturnType<typeof useLocalizedFramework> }) {
+  const { t, i18n } = useTranslation()
+
+  const handleExport = () => {
+    window.print()
+  }
+
+  if (!framework) return null
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="completion-wrapper"
+    >
+      <div className="completion-nav">
+        <Link to="/history" className="btn btn-ghost back-link">
+          <ChevronLeft size={18} />
+          {t('session.backToHistory')}
+        </Link>
+        <button onClick={handleExport} className="btn btn-outline export-btn">
+          <FileDown size={17} />
+          {t('session.exportPdf')}
+        </button>
+      </div>
+
+      <div className="completion-header">
+        <CheckCircle2 size={44} color="var(--accent)" />
+        <h1 className="title-xl completion-title">{session.title}</h1>
+        <p className="text-muted">
+          {framework.name} · {t('session.completedOn')} {new Date(session.completedAt!).toLocaleDateString(i18n.language === 'hi' ? 'hi-IN' : undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
+        </p>
+      </div>
+
+      <div className="completion-summary">
+        {framework.steps.map((s, idx) => (
+          <div key={s.id} className="qa-block">
+            <div className="qa-step-label">{t('session.step')} {idx + 1}</div>
+            <h3 className="qa-question">{s.question}</h3>
+            {s.followUp && (
+              <p className="qa-followup">{s.followUp}</p>
+            )}
+            <p className="qa-answer">
+              {session.responses[s.id] || (
+                <span className="qa-empty">{t('session.noResponse')}</span>
+              )}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Print-only header */}
+      <div className="print-header">
+        <div className="print-brand">{t('pdf.poweredBy')}</div>
+        <div className="print-meta">
+          <strong>{session.title}</strong>
+          <span>{framework.name}</span>
+          <span>{new Date(session.completedAt!).toLocaleDateString()}</span>
+        </div>
+      </div>
+    </motion.div>
+  )
+}
 
 export default function Session() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [session, setSession] = useState<ThinkingSession | null>(null)
   const [currentText, setCurrentText] = useState('')
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved')
 
   useEffect(() => {
@@ -19,209 +85,151 @@ export default function Session() {
       const s = getSession(id)
       if (s) {
         setSession(s)
-        const fw = getFramework(s.frameworkId)
-        if (fw) {
-          const stepId = fw.steps[s.currentStep]?.id
-          if (stepId) {
-            setCurrentText(s.responses[stepId] || '')
-          }
-        }
       } else {
         navigate('/')
       }
     }
   }, [id, navigate])
 
-  const framework = session ? getFramework(session.frameworkId) : null
+  const framework = useLocalizedFramework(session?.frameworkId || '')
 
-  // Auto-save logic
+  useEffect(() => {
+    if (session && framework) {
+      const stepId = framework.steps[session.currentStep]?.id
+      if (stepId) setCurrentText(session.responses[stepId] || '')
+    }
+  }, [session?.currentStep, framework?.id])
+
+  // Auto-save
   useEffect(() => {
     if (!session || !framework) return
-    
     const stepId = framework.steps[session.currentStep]?.id
     if (!stepId) return
 
     if (currentText !== (session.responses[stepId] || '')) {
       setSaveStatus('saving')
-      
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-      }
-
-      saveTimeoutRef.current = setTimeout(() => {
-        const updatedSession = {
-          ...session,
-          responses: {
-            ...session.responses,
-            [stepId]: currentText
-          }
-        }
-        saveSession(updatedSession)
-        setSession(updatedSession)
-        setSaveStatus('saved')
-      }, 500)
-    }
-
-    return () => {
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
+      saveTimeoutRef.current = setTimeout(() => {
+        const updated = { ...session, responses: { ...session.responses, [stepId]: currentText } }
+        saveSession(updated)
+        setSession(updated)
+        setSaveStatus('saved')
+      }, 600)
     }
-  }, [currentText, session, framework])
+    return () => { if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current) }
+  }, [currentText])
 
-  if (!session || !framework) return <div className="page container text-center"><p>Loading session...</p></div>
+  if (!session || !framework) {
+    return <div className="page container text-center"><p className="text-muted">{t('session.loading')}</p></div>
+  }
+
+  if (session.completedAt) {
+    return <CompletionView session={session} framework={framework} />
+  }
 
   const step = framework.steps[session.currentStep]
-  const isFinished = session.completedAt != null
+  const isLast = session.currentStep === framework.steps.length - 1
 
   const handleNext = () => {
-    if (session.currentStep < framework.steps.length - 1) {
-      const nextStep = session.currentStep + 1
-      const nextStepId = framework.steps[nextStep].id
-      
-      const updatedSession = { ...session, currentStep: nextStep }
-      saveSession(updatedSession)
-      setSession(updatedSession)
-      setCurrentText(updatedSession.responses[nextStepId] || '')
+    if (!isLast) {
+      const updated = { ...session, currentStep: session.currentStep + 1 }
+      saveSession(updated)
+      setSession(updated)
     } else {
-      const updatedSession = { 
-        ...session, 
-        completedAt: new Date().toISOString() 
+      // Save current response before completing
+      const stepId = framework.steps[session.currentStep].id
+      const updated = {
+        ...session,
+        responses: { ...session.responses, [stepId]: currentText },
+        completedAt: new Date().toISOString(),
       }
-      saveSession(updatedSession)
-      setSession(updatedSession)
+      saveSession(updated)
+      setSession(updated)
     }
   }
 
   const handlePrev = () => {
     if (session.currentStep > 0) {
-      const prevStep = session.currentStep - 1
-      const prevStepId = framework.steps[prevStep].id
-      
-      const updatedSession = { ...session, currentStep: prevStep }
-      saveSession(updatedSession)
-      setSession(updatedSession)
-      setCurrentText(updatedSession.responses[prevStepId] || '')
+      const updated = { ...session, currentStep: session.currentStep - 1 }
+      saveSession(updated)
+      setSession(updated)
     }
   }
 
-  if (isFinished) {
-    return (
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }} 
-        animate={{ opacity: 1, y: 0 }}
-        className="container"
-        style={{ maxWidth: '800px', margin: '0 auto', paddingBottom: '64px' }}
-      >
-        <Link to="/history" className="btn btn-ghost mb-8" style={{ display: 'inline-flex', padding: 0 }}>
-          <ChevronLeft size={20} />
-          Back to History
-        </Link>
-        
-        <div className="text-center mb-12">
-          <CheckCircle2 size={48} color="var(--accent)" style={{ margin: '0 auto 24px' }} />
-          <h1 className="title-xl" style={{ marginBottom: '8px' }}>{session.title}</h1>
-          <p className="text-body text-muted">Completed {new Date(session.completedAt!).toLocaleDateString()}</p>
-        </div>
-
-        <div className="completion-summary">
-          {framework.steps.map((s, idx) => (
-            <div key={s.id} className="qa-block">
-              <div style={{ color: 'var(--accent)', fontSize: '0.875rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: '8px' }}>
-                Step {idx + 1}
-              </div>
-              <h3 className="qa-question">{s.question}</h3>
-              <p className="qa-answer">{session.responses[s.id] || <span style={{ fontStyle: 'italic', opacity: 0.5 }}>No response provided.</span>}</p>
-            </div>
-          ))}
-        </div>
-      </motion.div>
-    )
-  }
+  const progress = (session.currentStep / framework.steps.length) * 100
 
   return (
     <div className="session-layout">
       <aside className="step-indicator">
-        <h3 className="title-sm" style={{ marginBottom: '8px', fontSize: '1rem' }}>{session.title}</h3>
-        {framework.steps.map((s, idx) => {
-          const isActive = idx === session.currentStep
-          const isCompleted = idx < session.currentStep || !!session.responses[s.id]
-          
-          return (
-            <div key={s.id} className={`step-item ${isActive ? 'active' : ''} ${isCompleted && !isActive ? 'completed' : ''}`}>
-              <div className="step-circle">
-                {isCompleted && !isActive ? <Check size={14} /> : idx + 1}
+        <div className="step-session-title">{session.title}</div>
+        <div className="step-framework-name">{framework.name}</div>
+        <div className="steps-list">
+          {framework.steps.map((s, idx) => {
+            const isActive = idx === session.currentStep
+            const isDone = idx < session.currentStep || (!!session.responses[s.id] && idx !== session.currentStep)
+            return (
+              <div
+                key={s.id}
+                className={`step-item ${isActive ? 'active' : ''} ${isDone && !isActive ? 'completed' : ''}`}
+              >
+                <div className="step-circle">
+                  {isDone && !isActive ? <Check size={12} /> : idx + 1}
+                </div>
+                <span className="step-label">
+                  {s.question.length > 40 ? s.question.slice(0, 38) + '…' : s.question}
+                </span>
               </div>
-              <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {s.id.charAt(0).toUpperCase() + s.id.slice(1).replace('-', ' ')}
-              </span>
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
+        <div className="progress-bar-wrap">
+          <div className="progress-bar" style={{ width: `${progress}%` }} />
+        </div>
       </aside>
 
-      <main>
+      <main className="session-main">
         <AnimatePresence mode="wait">
           <motion.div
             key={session.currentStep}
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
-            style={{ display: 'flex', flexDirection: 'column', minHeight: '500px' }}
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.28 }}
+            className="question-block"
           >
-            <div className="mb-8">
-              <h2 className="title-lg" style={{ lineHeight: 1.3, marginBottom: '16px' }}>{step.question}</h2>
-              <p className="text-body text-muted" style={{ fontSize: '1.125rem' }}>{step.hint}</p>
-              {step.followUp && (
-                <p className="text-body text-muted mt-2" style={{ fontStyle: 'italic' }}>{step.followUp}</p>
-              )}
+            <div className="step-counter">
+              {t('session.step')} {session.currentStep + 1} / {framework.steps.length}
             </div>
+            <h2 className="question-text">{step.question}</h2>
+            <p className="hint-text">{step.hint}</p>
+            {step.followUp && (
+              <p className="followup-text">{step.followUp}</p>
+            )}
 
             <textarea
               value={currentText}
               onChange={(e) => setCurrentText(e.target.value)}
-              placeholder="Start writing..."
-              style={{
-                flex: 1,
-                minHeight: '300px',
-                fontSize: '1.125rem',
-                lineHeight: 1.6,
-                padding: '24px',
-                border: 'none',
-                boxShadow: 'inset 0 0 0 1px var(--border)',
-                backgroundColor: 'var(--bg-elevated)',
-                marginBottom: '24px',
-                fontFamily: 'var(--font-serif)',
-                color: 'var(--text)'
-              }}
+              placeholder="…"
+              className="response-textarea"
             />
 
-            <div className="flex justify-between items-center">
-              <div>
-                <span className="text-sm text-muted" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  {saveStatus === 'saving' ? (
-                    <>Saving...</>
-                  ) : (
-                    <><Check size={14} /> Saved</>
-                  )}
-                </span>
-              </div>
-              
-              <div className="flex gap-4">
+            <div className="session-footer">
+              <span className="save-indicator">
+                {saveStatus === 'saving' ? t('session.saving') : <><Check size={13} /> {t('session.saved')}</>}
+              </span>
+              <div className="flex gap-3">
                 <button
                   onClick={handlePrev}
                   disabled={session.currentStep === 0}
                   className="btn btn-outline"
-                  style={{ opacity: session.currentStep === 0 ? 0.5 : 1 }}
+                  style={{ opacity: session.currentStep === 0 ? 0.4 : 1 }}
                 >
-                  <ArrowLeft size={18} />
-                  Previous
+                  <ArrowLeft size={16} />
+                  {t('session.previous')}
                 </button>
-                <button
-                  onClick={handleNext}
-                  className="btn btn-accent"
-                >
-                  {session.currentStep === framework.steps.length - 1 ? 'Finish Session' : 'Next Step'}
-                  {session.currentStep !== framework.steps.length - 1 && <ArrowRight size={18} />}
+                <button onClick={handleNext} className="btn btn-accent">
+                  {isLast ? t('session.finishSession') : t('session.nextStep')}
+                  {!isLast && <ArrowRight size={16} />}
                 </button>
               </div>
             </div>

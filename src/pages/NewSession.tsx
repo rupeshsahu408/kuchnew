@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { frameworks } from '../frameworks'
+import { useTranslation } from 'react-i18next'
 import { createSession } from '../storage'
-import type { FrameworkId } from '../types'
 import { ArrowRight, CheckCircle2 } from 'lucide-react'
+import { useLocalizedFrameworks } from '../hooks/useLocalizedFrameworks'
+import type { FrameworkId } from '../types'
 
 export default function NewSession() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
+  const frameworks = useLocalizedFrameworks()
   const [selectedFramework, setSelectedFramework] = useState<FrameworkId | null>(null)
   const [title, setTitle] = useState('')
 
@@ -18,76 +21,70 @@ export default function NewSession() {
   }
 
   return (
-    <motion.div 
-      initial={{ opacity: 0, y: 10 }} 
-      animate={{ opacity: 1, y: 0 }} 
-      transition={{ duration: 0.5 }}
-      style={{ maxWidth: '800px', margin: '0 auto' }}
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45 }}
+      style={{ maxWidth: '860px', margin: '0 auto' }}
     >
       <div className="mb-8 text-center">
-        <h1 className="title-lg">Choose a Framework</h1>
-        <p className="text-body text-muted">Select a method for your thinking session.</p>
+        <h1 className="title-lg">{t('new.title')}</h1>
+        <p className="text-body text-muted">{t('new.subtitle')}</p>
       </div>
 
-      <div className="framework-grid mb-12">
-        {frameworks.map((fw) => (
-          <button
+      <div className="framework-grid mb-10">
+        {frameworks.map((fw, i) => (
+          <motion.button
             key={fw.id}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.06 }}
             onClick={() => setSelectedFramework(fw.id)}
-            className="card"
-            style={{
-              borderColor: selectedFramework === fw.id ? 'var(--accent)' : 'var(--border)',
-              backgroundColor: selectedFramework === fw.id ? 'var(--bg)' : 'var(--bg-elevated)',
-              boxShadow: selectedFramework === fw.id ? '0 0 0 1px var(--accent)' : 'none',
-              position: 'relative',
-              overflow: 'hidden'
-            }}
+            className={`card framework-card ${selectedFramework === fw.id ? 'selected' : ''}`}
           >
             {selectedFramework === fw.id && (
-              <div style={{ position: 'absolute', top: '16px', right: '16px', color: 'var(--accent)' }}>
-                <CheckCircle2 size={20} />
+              <div className="framework-check">
+                <CheckCircle2 size={18} />
               </div>
             )}
-            <h3 className="title-md" style={{ color: selectedFramework === fw.id ? 'var(--accent)' : 'var(--text)' }}>
-              {fw.name}
-            </h3>
-            <p className="text-sm" style={{ fontWeight: 500, marginBottom: '8px', color: 'var(--text)' }}>{fw.tagline}</p>
+            <h3 className="framework-name">{fw.name}</h3>
+            <p className="framework-tagline">{fw.tagline}</p>
             <p className="text-sm text-muted">{fw.description}</p>
-          </button>
+          </motion.button>
         ))}
       </div>
 
-      <motion.div 
-        initial={{ opacity: 0, height: 0 }}
-        animate={{ opacity: selectedFramework ? 1 : 0, height: selectedFramework ? 'auto' : 0 }}
+      <motion.div
+        initial={false}
+        animate={{
+          opacity: selectedFramework ? 1 : 0,
+          height: selectedFramework ? 'auto' : 0,
+          marginBottom: selectedFramework ? 32 : 0,
+        }}
+        transition={{ duration: 0.35 }}
         style={{ overflow: 'hidden' }}
       >
-        <div className="card" style={{ padding: '32px', textAlign: 'center' }}>
-          <h3 className="title-md mb-4">What are you thinking about?</h3>
+        <div className="start-card">
+          <h3 className="title-md mb-5">{t('new.sessionPrompt')}</h3>
           <input
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g., Should I change jobs? or Designing the new product"
-            style={{ width: '100%', maxWidth: '400px', marginBottom: '24px', textAlign: 'center' }}
+            placeholder={t('new.sessionPlaceholder')}
+            className="session-title-input"
             autoFocus={!!selectedFramework}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && selectedFramework && title.trim()) {
-                handleStart()
-              }
+              if (e.key === 'Enter' && selectedFramework && title.trim()) handleStart()
             }}
           />
-          <div className="flex justify-center">
-            <button 
-              onClick={handleStart} 
-              disabled={!title.trim()}
-              className="btn btn-accent"
-              style={{ opacity: title.trim() ? 1 : 0.5 }}
-            >
-              Start Session
-              <ArrowRight size={18} />
-            </button>
-          </div>
+          <button
+            onClick={handleStart}
+            disabled={!title.trim()}
+            className={`btn btn-accent btn-lg ${!title.trim() ? 'disabled' : ''}`}
+          >
+            {t('new.startSession')}
+            <ArrowRight size={18} />
+          </button>
         </div>
       </motion.div>
     </motion.div>
