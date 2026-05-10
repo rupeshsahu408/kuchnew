@@ -1003,6 +1003,37 @@ button.card { cursor: pointer; }
   border-color: var(--accent);
 }
 
+/* ── Duration badge (completion view) ───────────────────────── */
+.duration-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 7px 14px;
+  background: var(--accent-faint);
+  border: 1px solid rgba(179, 89, 57, 0.18);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.82rem;
+}
+
+.duration-label {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.duration-value {
+  font-weight: 600;
+  font-family: var(--font-serif);
+  color: var(--accent);
+}
+
+/* ── Duration inline (session cards) ────────────────────────── */
+.duration-inline {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
 /* ── Session Synthesis Preview (cards) ───────────────────────── */
 .session-synthesis-preview {
   margin-top: 8px;

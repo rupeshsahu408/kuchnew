@@ -27,6 +27,7 @@ export interface ThinkingSession {
   frameworkId: FrameworkId
   responses: Record<string, string>
   synthesis: string
+  duration: number
   currentStep: number
   createdAt: string
   completedAt?: string

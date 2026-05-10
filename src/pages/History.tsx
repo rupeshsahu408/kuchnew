@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { Trash2, ArrowRight, BookOpen, Search, X } from 'lucide-react'
-import { getSessions, deleteSession } from '../storage'
+import { getSessions, deleteSession, formatDuration } from '../storage'
 import { useLocalizedFramework, useLocalizedFrameworks } from '../hooks/useLocalizedFrameworks'
 import type { ThinkingSession } from '../types'
 
@@ -31,6 +31,12 @@ function HistoryCard({ session, onDelete }: { session: ThinkingSession; onDelete
           <span className={session.completedAt ? 'status-done' : 'status-progress'}>
             {session.completedAt ? t('history.completed') : t('history.inProgress')}
           </span>
+          {session.duration > 0 && (
+            <>
+              <span className="dot">·</span>
+              <span className="duration-inline">{formatDuration(session.duration)}</span>
+            </>
+          )}
         </div>
         {session.synthesis && (
           <p className="session-synthesis-preview">{session.synthesis}</p>
@@ -110,7 +116,6 @@ export default function History() {
 
       {sessions.length > 0 && (
         <div className="history-controls">
-          {/* Search */}
           <div className="search-wrap">
             <Search size={16} className="search-icon" />
             <input
@@ -127,7 +132,6 @@ export default function History() {
             )}
           </div>
 
-          {/* Status filter */}
           <div className="filter-pills">
             {statusOptions.map((opt) => (
               <button
@@ -140,7 +144,6 @@ export default function History() {
             ))}
           </div>
 
-          {/* Framework filter */}
           <select
             value={frameworkFilter}
             onChange={(e) => setFrameworkFilter(e.target.value)}

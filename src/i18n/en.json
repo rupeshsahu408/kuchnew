@@ -62,6 +62,10 @@
       "prompt": "Before you close this session — what is the one thing you now know that you did not know before? Write it here.",
       "placeholder": "The clearest thing this thinking revealed to me was...",
       "saved": "Synthesis saved"
+    },
+    "timer": {
+      "timeSpent": "Time spent thinking",
+      "lessThanMinute": "Less than a minute"
     }
   },
   "history": {

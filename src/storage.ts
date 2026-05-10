@@ -6,8 +6,11 @@ export function getSessions(): ThinkingSession[] {
   try {
     const raw = localStorage.getItem(KEY)
     const sessions = raw ? JSON.parse(raw) : []
-    // Migrate old sessions that lack synthesis field
-    return sessions.map((s: ThinkingSession) => ({ synthesis: '', ...s }))
+    return sessions.map((s: ThinkingSession) => ({
+      synthesis: '',
+      duration: 0,
+      ...s,
+    }))
   } catch {
     return []
   }
@@ -43,6 +46,7 @@ export function createSession(
     frameworkId: frameworkId as ThinkingSession['frameworkId'],
     responses: {},
     synthesis: '',
+    duration: 0,
     currentStep: 0,
     createdAt: new Date().toISOString(),
   }
@@ -66,7 +70,6 @@ export function getStats(): SessionStats {
     if (count > maxCount) { maxCount = count; favoriteFramework = fw }
   }
 
-  // Calculate streak: consecutive days with at least one completed session
   const completedDates = completed
     .map((s) => new Date(s.completedAt!).toDateString())
     .filter((v, i, a) => a.indexOf(v) === i)
@@ -92,4 +95,12 @@ export function getStats(): SessionStats {
     favoriteFramework,
     streak,
   }
+}
+
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return '< 1 min'
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  if (h === 0) return `${m} min`
+  return m > 0 ? `${h}h ${m}m` : `${h}h`
 }

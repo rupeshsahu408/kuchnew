@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import { Plus, ArrowRight, BookOpen, Flame } from 'lucide-react'
-import { getSessions, getStats } from '../storage'
+import { getSessions, getStats, formatDuration } from '../storage'
 import { useLocalizedFramework, useLocalizedFrameworks } from '../hooks/useLocalizedFrameworks'
 import type { ThinkingSession, SessionStats } from '../types'
 
@@ -52,15 +52,21 @@ function SessionCard({ session }: { session: ThinkingSession }) {
     <Link to={`/session/${session.id}`} className="card session-card" style={{ textDecoration: 'none' }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <h3 className="session-card-title">{session.title || 'Untitled'}</h3>
-        <p className="text-sm text-muted">
-          {framework?.name}
-          {' · '}
-          {new Date(session.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-          {' · '}
+        <div className="history-meta">
+          <span className="framework-badge">{framework?.name}</span>
+          <span className="dot">·</span>
+          <span>{new Date(session.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+          <span className="dot">·</span>
           <span className={session.completedAt ? 'status-done' : 'status-progress'}>
             {session.completedAt ? t('home.completed') : t('home.inProgress')}
           </span>
-        </p>
+          {session.duration > 0 && (
+            <>
+              <span className="dot">·</span>
+              <span className="duration-inline">{formatDuration(session.duration)}</span>
+            </>
+          )}
+        </div>
         {session.synthesis && (
           <p className="session-synthesis-preview">{session.synthesis}</p>
         )}

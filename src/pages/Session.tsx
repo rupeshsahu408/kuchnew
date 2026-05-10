@@ -2,10 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
-import { getSession, saveSession } from '../storage'
+import { getSession, saveSession, formatDuration } from '../storage'
 import { useLocalizedFramework } from '../hooks/useLocalizedFrameworks'
 import type { ThinkingSession } from '../types'
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronLeft, FileDown, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronLeft, FileDown, Sparkles, Clock } from 'lucide-react'
 
 function SynthesisBlock({
   session,
@@ -47,6 +47,18 @@ function SynthesisBlock({
   )
 }
 
+function DurationBadge({ seconds }: { seconds: number }) {
+  const { t } = useTranslation()
+  const display = seconds < 60 ? t('session.timer.lessThanMinute') : formatDuration(seconds)
+  return (
+    <div className="duration-badge">
+      <Clock size={14} />
+      <span className="duration-label">{t('session.timer.timeSpent')}</span>
+      <span className="duration-value">{display}</span>
+    </div>
+  )
+}
+
 function CompletionView({
   session,
   framework,
@@ -82,9 +94,9 @@ function CompletionView({
             { day: 'numeric', month: 'long', year: 'numeric' }
           )}
         </p>
+        {session.duration > 0 && <DurationBadge seconds={session.duration} />}
       </div>
 
-      {/* Synthesis — always first, above the Q&A */}
       <SynthesisBlock session={session} onSave={onSynthesisSave} />
 
       <div className="completion-summary">
@@ -100,13 +112,13 @@ function CompletionView({
         ))}
       </div>
 
-      {/* Print-only header */}
       <div className="print-header">
         <div className="print-brand">{t('pdf.poweredBy')}</div>
         <div className="print-meta">
           <strong>{session.title}</strong>
           <span>{framework.name}</span>
           <span>{new Date(session.completedAt!).toLocaleDateString()}</span>
+          {session.duration > 0 && <span>{formatDuration(session.duration)}</span>}
         </div>
       </div>
     </motion.div>
@@ -122,17 +134,42 @@ export default function Session() {
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved')
 
+  // Timer: track when this component mounted so we can accumulate elapsed time
+  const mountTimeRef = useRef<number>(Date.now())
+  const sessionRef = useRef<ThinkingSession | null>(null)
+
   useEffect(() => {
     if (id) {
       const s = getSession(id)
-      if (s) setSession(s)
-      else navigate('/')
+      if (s) {
+        setSession(s)
+        sessionRef.current = s
+      } else {
+        navigate('/')
+      }
+    }
+    mountTimeRef.current = Date.now()
+
+    return () => {
+      // On unmount, flush accumulated time to storage (if session not yet completed)
+      const s = sessionRef.current
+      if (s && !s.completedAt) {
+        const elapsed = Math.round((Date.now() - mountTimeRef.current) / 1000)
+        if (elapsed > 0) {
+          const updated = { ...s, duration: (s.duration || 0) + elapsed }
+          saveSession(updated)
+        }
+      }
     }
   }, [id, navigate])
 
+  // Keep sessionRef in sync so the cleanup closure always has the latest session
+  useEffect(() => {
+    sessionRef.current = session
+  }, [session])
+
   const framework = useLocalizedFramework(session?.frameworkId || '')
 
-  // Sync textarea when step changes
   useEffect(() => {
     if (session && framework) {
       const stepId = framework.steps[session.currentStep]?.id
@@ -140,7 +177,6 @@ export default function Session() {
     }
   }, [session?.currentStep, framework?.id])
 
-  // Auto-save response
   useEffect(() => {
     if (!session || !framework) return
     const stepId = framework.steps[session.currentStep]?.id
@@ -183,12 +219,17 @@ export default function Session() {
       saveSession(updated)
       setSession(updated)
     } else {
+      // Flush timer on completion
+      const elapsed = Math.round((Date.now() - mountTimeRef.current) / 1000)
       const stepId = framework.steps[session.currentStep].id
       const updated = {
         ...session,
         responses: { ...session.responses, [stepId]: currentText },
+        duration: (session.duration || 0) + elapsed,
         completedAt: new Date().toISOString(),
       }
+      // Reset mount time so unmount cleanup doesn't double-count
+      mountTimeRef.current = Date.now()
       saveSession(updated)
       setSession(updated)
     }
