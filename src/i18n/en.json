@@ -28,7 +28,21 @@
     "subtitle": "Select a method for your thinking session.",
     "sessionPrompt": "What are you thinking about?",
     "sessionPlaceholder": "e.g., Should I change jobs? or Designing the new product",
-    "startSession": "Start Session"
+    "startSession": "Start Session",
+    "random": {
+      "button": "Surprise me",
+      "reroll": "Try another",
+      "suggestion": "A suggestion for you",
+      "reasonLabel": "Why this one",
+      "reasons": {
+        "first-principles": "You may be carrying assumptions you haven't examined in a while. This framework strips everything back to what is actually, verifiably true — and rebuilds from there. Good for when the usual thinking isn't working.",
+        "premortem": "You have a plan forming. Before you commit, travel to the future where it has already failed and work backwards. This framework finds the cracks while you still can close them.",
+        "socratic": "You already have an answer. This framework is for finding out whether it is actually yours — or just one you inherited somewhere along the way and never questioned.",
+        "devils-advocate": "You may have been agreeing with yourself for too long. Time to argue the other side as hard as you can, until something either breaks — or proves it can hold.",
+        "10-10-10": "Something feels urgent right now. This framework slows that urgency down by asking how it looks from 10 minutes, 10 months, and 10 years away. Distance changes everything.",
+        "steel-man": "There is a view you have been dismissing. This framework asks you to build the strongest possible version of it — not to agree, but to think more clearly about where you actually stand."
+      }
+    }
   },
   "session": {
     "loading": "Loading session...",
